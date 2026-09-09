@@ -56,6 +56,18 @@ export function DiscoveryWorkbench({ initialIcp }: { initialIcp: string }) {
     [output, selectedAccounts],
   );
 
+  const recommendedAccountCount =
+    output?.accounts.filter(
+      (account) =>
+        account.fit_label === "Strong Fit" ||
+        account.fit_label === "Good Fit",
+    ).length ?? 0;
+
+  const borderlineAccountCount =
+    output?.accounts.filter(
+      (account) => account.fit_label === "Borderline Fit",
+    ).length ?? 0;
+
   const discoveredPeople = useMemo(() => {
     if (!output) return [] as Array<{ account: DiscoveryAccount; person: DiscoveryPerson }>;
     return output.accounts.flatMap((account) => {
@@ -91,7 +103,16 @@ export function DiscoveryWorkbench({ initialIcp }: { initialIcp: string }) {
       window.clearTimeout(timeout);
       const payload = (await response.json()) as { output?: DiscoveryOutput; error?: string };
       if (!response.ok || !payload.output) throw new Error(payload.error || "Discovery failed");
+
       setOutput(payload.output);
+      setSelectedAccounts(
+        Object.fromEntries(
+          payload.output.accounts.map((account) => [
+            accountKey(account),
+            account.fit_label === "Strong Fit" || account.fit_label === "Good Fit",
+          ]),
+        ),
+      );
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
         setError("Precision discovery took longer than 135 seconds and was stopped. Your ICP is unchanged; please try again.");
@@ -326,7 +347,12 @@ export function DiscoveryWorkbench({ initialIcp }: { initialIcp: string }) {
                 />
                 <div>
                   <div className="font-medium">Daily discovery batch</div>
-                  <p className="text-sm text-muted-foreground">{output.accounts.length} new accounts · {selectedAccountList.length} selected</p>
+                  <p className="text-sm text-muted-foreground">
+                    {recommendedAccountCount} recommended · {borderlineAccountCount} borderline · {selectedAccountList.length} selected
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Strong/Good fits are selected by default. Borderline fits stay visible for review but are not auto-selected.
+                  </p>
                 </div>
               </div>
               <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{output.summary}</p>
@@ -393,7 +419,15 @@ export function DiscoveryWorkbench({ initialIcp }: { initialIcp: string }) {
                       </div>
                     </div>
                     <div className="text-right">
-                      <Badge variant={account.fit_label === "Strong Fit" ? "default" : "outline"}>
+                      <Badge
+                        variant={
+                          account.fit_label === "Strong Fit"
+                            ? "default"
+                            : account.fit_label === "Borderline Fit"
+                              ? "secondary"
+                              : "outline"
+                        }
+                      >
                         {account.fit_label}
                       </Badge>
                     </div>
@@ -574,7 +608,7 @@ export function DiscoveryWorkbench({ initialIcp }: { initialIcp: string }) {
               </Card>
             );
           }) : (
-            <Card className="shadow-none"><CardContent className="flex min-h-36 items-center justify-center text-sm text-muted-foreground"><Search className="mr-2 size-4" /> No sufficiently confident new accounts were found. Refine the ICP and try again.</CardContent></Card>
+            <Card className="shadow-none"><CardContent className="flex min-h-36 items-center justify-center text-sm text-muted-foreground"><Search className="mr-2 size-4" /> No new candidates were found in this batch. Run Discover again before changing the ICP.</CardContent></Card>
           )}
 
           {selectedProspects.length ? (

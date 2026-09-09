@@ -285,7 +285,6 @@ export async function POST() {
           ),
         ];
       })
-      .filter((account) => account.fit_label !== "Borderline Fit")
       .slice(0, 8);
 
     return NextResponse.json({
