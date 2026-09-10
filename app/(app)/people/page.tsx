@@ -1,4 +1,3 @@
-import { CrmEnrichmentButton } from "@/components/crm-enrichment-button";
 import Link from "next/link";
 import { Download, Plus, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
@@ -9,8 +8,12 @@ import { Label } from "@/components/ui/label";
 import { createContact } from "@/lib/actions/contacts";
 import { importGoogleSheetCrm } from "@/lib/actions/crm-import";
 import { googleSheetCrmEnabled } from "@/lib/google-sheet-crm";
+import {
+  MESSAGING_PERSONA_LABELS,
+  MESSAGING_PERSONAS,
+} from "@/lib/messaging/persona-templates";
 import { requireWorkspace } from "@/lib/workspace";
-import { CONTACT_STATUSES } from "@/types/domain";
+import { CONTACT_STATUSES, type MessagingPersona } from "@/types/domain";
 
 async function submitCreateContact(formData: FormData) {
   "use server";
@@ -23,17 +26,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const status = typeof params.status === "string" ? params.status : "";
   const persona = typeof params.persona === "string" ? params.persona : "";
   const { supabase, workspace } = await requireWorkspace();
-  const { data: personaRows } = await supabase
-    .from("contacts")
-    .select("persona")
-    .eq("workspace_id", workspace.id)
-    .not("persona", "is", null);
-  const personaOptions = [...new Set((personaRows ?? []).map((row) => row.persona).filter((value): value is string => Boolean(value)))].sort();
-
   let query = supabase.from("contacts").select("*").eq("workspace_id", workspace.id);
   if (q) query = query.or(`full_name.ilike.%${q}%,title.ilike.%${q}%`);
   if (status) query = query.eq("contact_status", status as typeof CONTACT_STATUSES[number]);
-  if (persona) query = query.eq("persona", persona);
+  if (persona && MESSAGING_PERSONAS.includes(persona as MessagingPersona)) {
+    query = query.eq("messaging_persona", persona as MessagingPersona);
+  }
   const { data: contacts } = await query.order("overall_score", { ascending: false });
 
   const accountIds = [...new Set((contacts ?? []).map((contact) => contact.account_id))];
@@ -46,9 +44,14 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     id: contact.id,
     full_name: contact.full_name,
     title: contact.title,
-    persona: contact.persona,
+    persona: contact.messaging_persona
+      ? MESSAGING_PERSONA_LABELS[contact.messaging_persona]
+      : contact.persona,
     overall_score: contact.overall_score,
-    personalization_hook: contact.personalization_hook,
+    personalization_hook:
+      contact.personalization_signal_text ||
+      contact.personalized_hook ||
+      contact.personalization_hook,
     contact_status: contact.contact_status,
     last_contacted_at: contact.last_contacted_at,
     next_follow_up_at: contact.next_follow_up_at,
@@ -71,7 +74,6 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 <Button type="submit" size="sm" variant="outline"><Download className="size-4" /> Import from CRM</Button>
               </form>
             ) : null}
-            <CrmEnrichmentButton />
             <Button asChild size="sm" variant="outline"><Link href="/discover"><Sparkles className="size-4" /> Discover with AI</Link></Button>
           </div>
         }
@@ -105,7 +107,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       <form className="flex flex-wrap items-center gap-3 rounded-lg border p-3" method="get">
         <div className="min-w-56 flex-1"><Input name="q" defaultValue={q} placeholder="Search name or title…" /></div>
         <select name="status" defaultValue={status} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="">All statuses</option>{CONTACT_STATUSES.map((value) => <option key={value}>{value}</option>)}</select>
-        <select name="persona" defaultValue={persona} className="h-9 max-w-56 rounded-md border bg-background px-3 text-sm"><option value="">All personas</option>{personaOptions.map((value) => <option key={value}>{value}</option>)}</select>
+        <select name="persona" defaultValue={persona} className="h-9 max-w-56 rounded-md border bg-background px-3 text-sm"><option value="">All messaging personas</option>{MESSAGING_PERSONAS.map((value) => <option key={value} value={value}>{MESSAGING_PERSONA_LABELS[value]}</option>)}</select>
         <Button type="submit" size="sm" variant="outline">Filter</Button>
         {(q || status || persona) ? <Button asChild size="sm" variant="ghost"><Link href="/people">Clear</Link></Button> : null}
       </form>

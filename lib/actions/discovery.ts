@@ -126,17 +126,50 @@ async function ensureRecommendedProspect(input: {
 
   const { data: existingContacts } = await supabase
     .from("contacts")
-    .select("id, linkedin_url")
+    .select(
+      "id, linkedin_url, messaging_persona_source, messaging_persona, personalized_hook",
+    )
     .eq("workspace_id", workspaceId)
     .not("linkedin_url", "is", null)
     .limit(1000);
 
   const existingContact = (existingContacts ?? []).find(
-    (contact) => contact.linkedin_url && normalizeLinkedIn(contact.linkedin_url) === normalizedLinkedIn,
+    (contact) =>
+      contact.linkedin_url &&
+      normalizeLinkedIn(contact.linkedin_url) === normalizedLinkedIn,
   );
 
   if (existingContact) {
-    return { id: existingContact.id, accountId, existed: true, crmWarning: undefined } as const;
+    const manualPersona = existingContact.messaging_persona_source === "manual";
+
+    await supabase
+      .from("contacts")
+      .update({
+        ...(manualPersona
+          ? {}
+          : {
+              messaging_persona: personInput.messaging_persona,
+              messaging_persona_source: "ai" as const,
+            }),
+        personalization_signal_type: personInput.signal_type,
+        personalization_signal_text: personInput.signal_text,
+        personalization_signal_source: personInput.signal_source,
+        personalization_signal_source_date: personInput.signal_source_date,
+        personalized_hook: personInput.personalized_hook,
+        personalization_confidence: personInput.personalization_confidence,
+        personalization_updated_at: new Date().toISOString(),
+        personalization_hook:
+          personInput.personalized_hook || existingContact.personalized_hook,
+      })
+      .eq("workspace_id", workspaceId)
+      .eq("id", existingContact.id);
+
+    return {
+      id: existingContact.id,
+      accountId,
+      existed: true,
+      crmWarning: undefined,
+    } as const;
   }
 
   const parts = personInput.full_name.split(/\s+/);
@@ -152,11 +185,20 @@ async function ensureRecommendedProspect(input: {
       title: personInput.title,
       linkedin_url: personInput.linkedin_url,
       persona: personInput.persona,
+      messaging_persona: personInput.messaging_persona,
+      messaging_persona_source: "ai",
+      personalization_signal_type: personInput.signal_type,
+      personalization_signal_text: personInput.signal_text,
+      personalization_signal_source: personInput.signal_source,
+      personalization_signal_source_date: personInput.signal_source_date,
+      personalized_hook: personInput.personalized_hook,
+      personalization_confidence: personInput.personalization_confidence,
+      personalization_updated_at: new Date().toISOString(),
       persona_fit_score: personInput.fit_score,
       signal_score: null,
       relationship_score: null,
       overall_score: overallScore,
-      personalization_hook: personInput.why_person,
+      personalization_hook: personInput.personalized_hook || personInput.why_person,
       contact_status: "LinkedIn Request Ready",
       source: "ai_recommendation",
     })
@@ -181,8 +223,36 @@ async function ensureRecommendedProspect(input: {
       matched_icp_criteria: personInput.matched_icp_criteria,
       negative_factors: personInput.negative_factors,
       persona_label: personInput.persona,
+      messaging_persona: personInput.messaging_persona,
+      personalization_confidence: personInput.personalization_confidence,
     },
   });
+
+  if (personInput.signal_text && personInput.signal_source) {
+    await supabase.from("research_signals").insert({
+      workspace_id: workspaceId,
+      account_id: accountId,
+      contact_id: contact.id,
+      signal_type: "persona_personalization_signal",
+      title: `Why now · ${personInput.signal_type || "role-relevant signal"}`,
+      summary: personInput.signal_text,
+      source_url: personInput.signal_source,
+      source_date: personInput.signal_source_date,
+      strength:
+        personInput.personalization_confidence === "HIGH"
+          ? 90
+          : personInput.personalization_confidence === "MEDIUM"
+            ? 75
+            : 40,
+      metadata: {
+        generated_by: "ai_discovery",
+        factor_type: "personalization_signal",
+        messaging_persona: personInput.messaging_persona,
+        personalized_hook: personInput.personalized_hook,
+        confidence: personInput.personalization_confidence,
+      },
+    });
+  }
 
   const { error: taskError } = await supabase.from("tasks").insert({
     workspace_id: workspaceId,

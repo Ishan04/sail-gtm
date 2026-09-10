@@ -1,3 +1,17 @@
+export type MessagingPersona = "presales" | "deployment" | "business_leadership";
+export type MessagingPersonaSource = "ai" | "manual";
+export type PersonalizationConfidence = "HIGH" | "MEDIUM" | "LOW";
+
+export type PersonalizationOutput = {
+  persona: MessagingPersona;
+  signal_type: string | null;
+  signal_text: string | null;
+  personalized_hook: string | null;
+  personalization_confidence: PersonalizationConfidence;
+  source: string | null;
+  source_date: string | null;
+};
+
 export type AccountStatus =
   | "Researching"
   | "Target"
@@ -58,6 +72,17 @@ export type Contact = {
   email: string | null;
   timezone: string | null;
   persona: string | null;
+  messaging_persona: MessagingPersona | null;
+  messaging_persona_source: MessagingPersonaSource | null;
+  messaging_persona_overridden_by: string | null;
+  messaging_persona_overridden_at: string | null;
+  personalization_signal_type: string | null;
+  personalization_signal_text: string | null;
+  personalization_signal_source: string | null;
+  personalization_signal_source_date: string | null;
+  personalized_hook: string | null;
+  personalization_confidence: PersonalizationConfidence | null;
+  personalization_updated_at: string | null;
   persona_fit_score: number | null;
   signal_score: number | null;
   relationship_score: number | null;
@@ -96,6 +121,13 @@ export type ResearchOutput = {
     alternative: string;
   };
   personalization_hook: string;
+  messaging_persona: MessagingPersona;
+  personalization_signal_type: string | null;
+  personalization_signal_text: string | null;
+  personalization_signal_source: string | null;
+  personalization_signal_source_date: string | null;
+  personalized_hook: string | null;
+  personalization_confidence: PersonalizationConfidence;
 };
 
 export type MessageOutput = {
@@ -104,6 +136,14 @@ export type MessageOutput = {
   personalization_used: string;
   value_prop_used: string;
   cta_used: string;
+  messaging_persona: MessagingPersona | null;
+  signal_type: string | null;
+  signal_text: string | null;
+  signal_source: string | null;
+  signal_source_date: string | null;
+  personalized_hook: string | null;
+  personalization_confidence: PersonalizationConfidence | null;
+  template_version: string | null;
 };
 
 export type CriterionImportance = "must_have" | "preference";
@@ -136,6 +176,13 @@ export type DiscoveryPerson = {
   title: string;
   linkedin_url: string;
   persona: string;
+  messaging_persona: MessagingPersona;
+  signal_type: string | null;
+  signal_text: string | null;
+  signal_source: string | null;
+  signal_source_date: string | null;
+  personalized_hook: string | null;
+  personalization_confidence: PersonalizationConfidence;
   fit_score: number;
   fit_label: PersonFitLabel;
   why_person: string;

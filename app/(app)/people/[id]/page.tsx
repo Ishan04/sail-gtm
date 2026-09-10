@@ -7,6 +7,8 @@ import { ContactDetailsEditor } from "@/components/contact-details-editor";
 import { CrmSyncCard } from "@/components/crm-sync-card";
 import { LifecycleActions } from "@/components/lifecycle-actions";
 import { MessageComposer } from "@/components/message-composer";
+import { MessagingPersonaControl } from "@/components/messaging-persona-control";
+import { MESSAGING_PERSONA_LABELS } from "@/lib/messaging/persona-templates";
 import { OutcomeActions } from "@/components/outcome-actions";
 import { PageHeader } from "@/components/page-header";
 import { ResearchCard } from "@/components/research-card";
@@ -59,7 +61,13 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
     supabase.from("accounts").select("*").eq("id", contact.account_id).eq("workspace_id", workspace.id).maybeSingle(),
     supabase.from("research_signals").select("*").eq("account_id", contact.account_id).eq("workspace_id", workspace.id).order("strength", { ascending: false }),
     supabase.from("touchpoints").select("*").eq("contact_id", contact.id).eq("workspace_id", workspace.id).order("created_at", { ascending: false }),
-    supabase.from("message_drafts").select("*").eq("contact_id", contact.id).eq("workspace_id", workspace.id).order("created_at", { ascending: false }),
+    supabase
+      .from("message_drafts")
+      .select("*")
+      .eq("contact_id", contact.id)
+      .eq("workspace_id", workspace.id)
+      .eq("sender_user_id", sender.userId)
+      .order("created_at", { ascending: false }),
     supabase.from("campaigns").select("id, name").eq("workspace_id", workspace.id).order("name"),
     supabase.from("meetings").select("*").eq("contact_id", contact.id).eq("workspace_id", workspace.id).order("scheduled_at", { ascending: false }),
     (supabase as any)
@@ -110,7 +118,11 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
     <div className="space-y-7">
       <Button asChild variant="ghost" size="sm"><Link href="/people"><ArrowLeft className="size-4" /> People</Link></Button>
       <PageHeader
-        eyebrow={contact.persona ?? "Prospect"}
+        eyebrow={
+          contact.messaging_persona
+            ? MESSAGING_PERSONA_LABELS[contact.messaging_persona]
+            : contact.persona ?? "Prospect"
+        }
         title={contact.full_name}
         description={`${contact.title ?? "Prospect"} · ${account.company_name}`}
         actions={<><ScoreBadge score={contact.overall_score} showLabel /><StatusBadge value={contact.contact_status} /></>}
@@ -137,19 +149,6 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
 
       <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
         <div className="space-y-5">
-          <Card className="shadow-none">
-            <CardContent className="p-5">
-              <ResearchCard
-                contactId={contact.id}
-                fallbackWhyAccount={account.research_summary || account.description || `${account.company_name} is a target account.`}
-                fallbackWhyPerson={`${contact.full_name} is ${contact.title || contact.persona || "a relevant operator"} at ${account.company_name}.`}
-                fallbackWhyNow={contact.personalization_hook || fallbackSignals[0] || "No high-confidence trigger has been stored yet."}
-                fallbackSignals={fallbackSignals}
-              />
-              <div className="mt-5"><AddResearchSignal accountId={account.id} contactId={contact.id} label="Add your own contact research" /></div>
-            </CardContent>
-          </Card>
-
           <Card id="outbound-message" className="scroll-mt-6 shadow-none">
             <CardHeader><CardTitle className="text-base">Outbound message</CardTitle></CardHeader>
             <CardContent>
@@ -166,10 +165,43 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                   value_prop_used: draft.value_prop_used,
                   cta_used: draft.cta_used,
                   approved_at: draft.approved_at,
+                  messaging_persona: draft.messaging_persona,
+                  template_version: draft.template_version,
+                  signal_type: draft.signal_type,
+                  signal_text: draft.signal_text,
+                  signal_source: draft.signal_source,
+                  signal_source_date: draft.signal_source_date,
+                  personalized_hook: draft.personalized_hook,
+                  personalization_confidence: draft.personalization_confidence,
+                  message_manually_edited: draft.message_manually_edited,
                 }))}
                 defaultChannel={channel}
                 allowedChannels={channels}
+                linkedinUrl={contact.linkedin_url}
+                initialPersonalization={{
+                  persona: contact.messaging_persona,
+                  personaSource: contact.messaging_persona_source,
+                  signalType: contact.personalization_signal_type,
+                  signalText: contact.personalization_signal_text,
+                  signalSource: contact.personalization_signal_source,
+                  signalSourceDate: contact.personalization_signal_source_date,
+                  personalizedHook: contact.personalized_hook,
+                  confidence: contact.personalization_confidence,
+                }}
               />
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardContent className="p-5">
+              <ResearchCard
+                contactId={contact.id}
+                fallbackWhyAccount={account.research_summary || account.description || `${account.company_name} is a target account.`}
+                fallbackWhyPerson={`${contact.full_name} is ${contact.title || contact.persona || "a relevant operator"} at ${account.company_name}.`}
+                fallbackWhyNow={contact.personalization_signal_text || contact.personalized_hook || contact.personalization_hook || fallbackSignals[0] || "No high-confidence trigger has been stored yet."}
+                fallbackSignals={fallbackSignals}
+              />
+              <div className="mt-5"><AddResearchSignal accountId={account.id} contactId={contact.id} label="Add your own contact research" /></div>
             </CardContent>
           </Card>
 
@@ -247,6 +279,17 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
               {myOutreachState?.suppressed_reason ? (
                 <p className="border-t pt-2 text-xs text-muted-foreground">{myOutreachState.suppressed_reason}</p>
               ) : null}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardHeader><CardTitle className="text-base">Messaging persona</CardTitle></CardHeader>
+            <CardContent>
+              <MessagingPersonaControl
+                contactId={contact.id}
+                persona={contact.messaging_persona}
+                source={contact.messaging_persona_source}
+              />
             </CardContent>
           </Card>
 

@@ -4,9 +4,12 @@ import { zodTextFormat } from "openai/helpers/zod";
 import {
   AccountPeopleOutputSchema,
   getOpenAI,
+  MessagingPersonaSchema,
   OPENAI_WEB_MODEL,
+  PersonalizationConfidenceSchema,
 } from "@/lib/ai/schemas";
 import { normalizeDiscoveredPerson } from "@/lib/icp-scoring";
+import { normalizePersonalization } from "@/lib/messaging/personalization";
 import { requireWorkspace } from "@/lib/workspace";
 
 const LinkedInProfileUrlSchema = z
@@ -24,6 +27,13 @@ const CandidatePersonSchema = z.object({
   title: z.string(),
   linkedin_url: LinkedInProfileUrlSchema,
   why_candidate: z.string(),
+  messaging_persona: MessagingPersonaSchema,
+  signal_type: z.string().nullable(),
+  signal_text: z.string().nullable(),
+  signal_source: PublicUrlSchema.nullable(),
+  signal_source_date: z.string().nullable(),
+  personalized_hook: z.string().nullable(),
+  personalization_confidence: PersonalizationConfidenceSchema,
   evidence_urls: z.array(PublicUrlSchema).max(3),
 });
 
@@ -43,6 +53,16 @@ Use public web search.
 - Do not return anyone in the existing-contact list.
 - Return up to 10 plausible people for a later precision-ranking stage. Fewer is fine when evidence is weak.
 - Keep why_candidate concise and evidence-based.
+
+For each person, also prepare messaging context. This is NOT a request to write a cold message.
+Classify exactly one of these messaging personas:
+- presales: Solutions/Sales Engineering, Solutions Architecture/Consulting, technical pre-sales, or pre-sales FDE individual contributors and non-senior team members.
+- deployment: Deployment, FDE, Implementation, Professional Services, Customer Engineering, Technical Success, or other post-sales technical delivery.
+- business_leadership: CEO, Founder, CRO, CCO, CSO, VP GTM, revenue leadership, or senior pre-sales leadership such as VP/Head/Director of Solutions Engineering, Sales Engineering, or technical pre-sales.
+
+Then identify ONE strongest recent company-specific signal relevant to that person's function. Prefer, roughly: hiring in function; rapid team growth; expanding SE/FDE/deployment org; moving upmarket; new enterprise/complex product; funding tied to growth; major customer expansion; new GTM/technical leadership; rising implementation/integration complexity; another concrete role-relevant signal.
+
+Write ONE 10-25 word conversational opening hook grounded in that signal. Never use generic compliments, fake personalization, or unsupported assumptions. Never use “I came across your profile”, “I noticed your impressive”, “exciting journey”, or “impressive growth”. Never use a list of questions. If no strong recent signal exists, set personalized_hook to NO_PERSONALIZATION, personalization_confidence LOW, and leave signal fields null where appropriate.
 `;
 
 const RANKING_INSTRUCTIONS = `
@@ -61,6 +81,7 @@ For each candidate:
 - Return only the strongest up to 5 people.
 - It is better to return 2 excellent people than 5 weak ones.
 - Echo the supplied ICP exactly in icp_used.
+- Preserve the candidate's messaging_persona, signal_type, signal_text, signal_source, signal_source_date, personalized_hook, and personalization_confidence exactly. Those fields came from the web-search stage; do not invent or replace them in this non-web ranking pass.
 
 fit_score and fit_label are internal compatibility fields. Provide reasonable values, but the application will normalize fit_label and the UI will present explainable factors rather than numeric precision.
 `;
@@ -242,12 +263,30 @@ export async function POST(request: Request) {
         const candidate = candidateByLinkedIn.get(linkedIn);
         if (!candidate) return [];
 
+        const personalization = normalizePersonalization({
+          persona: candidate.messaging_persona,
+          signal_type: candidate.signal_type,
+          signal_text: candidate.signal_text,
+          personalized_hook: candidate.personalized_hook,
+          personalization_confidence: candidate.personalization_confidence,
+          source: candidate.signal_source,
+          source_date: candidate.signal_source_date,
+        });
+
         return [
           normalizeDiscoveredPerson({
             ...person,
             full_name: candidate.full_name,
             title: candidate.title,
             linkedin_url: candidate.linkedin_url,
+            messaging_persona: personalization.persona,
+            signal_type: personalization.signal_type,
+            signal_text: personalization.signal_text,
+            signal_source: personalization.source,
+            signal_source_date: personalization.source_date,
+            personalized_hook: personalization.personalized_hook,
+            personalization_confidence:
+              personalization.personalization_confidence,
           }),
         ];
       })

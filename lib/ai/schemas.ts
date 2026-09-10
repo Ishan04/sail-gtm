@@ -19,6 +19,31 @@ const LinkedInProfileUrlSchema = z
     "Direct public LinkedIn profile URL for the exact person, beginning with https://www.linkedin.com/in/",
   );
 
+export const MessagingPersonaSchema = z.enum([
+  "presales",
+  "deployment",
+  "business_leadership",
+]);
+
+export const PersonalizationConfidenceSchema = z.enum([
+  "HIGH",
+  "MEDIUM",
+  "LOW",
+]);
+
+export const PersonalizationOutputSchema = z.object({
+  persona: MessagingPersonaSchema,
+  signal_type: z.string().nullable(),
+  signal_text: z.string().nullable(),
+  personalized_hook: z.string().nullable(),
+  personalization_confidence: PersonalizationConfidenceSchema,
+  source: PublicUrlSchema.nullable(),
+  source_date: z
+    .string()
+    .nullable()
+    .describe("Source publication date as YYYY-MM-DD when known; otherwise null"),
+});
+
 export const SourceBackedSignalSchema = z.object({
   title: z.string(),
   summary: z.string(),
@@ -41,6 +66,16 @@ export const ResearchOutputSchema = z.object({
     alternative: z.string(),
   }),
   personalization_hook: z.string(),
+  messaging_persona: MessagingPersonaSchema,
+  personalization_signal_type: z.string().nullable(),
+  personalization_signal_text: z.string().nullable(),
+  personalization_signal_source: PublicUrlSchema.nullable(),
+  personalization_signal_source_date: z
+    .string()
+    .nullable()
+    .describe("Source publication date as YYYY-MM-DD when known; otherwise null"),
+  personalized_hook: z.string().nullable(),
+  personalization_confidence: PersonalizationConfidenceSchema,
 });
 
 export const MessageOutputSchema = z.object({
@@ -49,6 +84,17 @@ export const MessageOutputSchema = z.object({
   personalization_used: z.string(),
   value_prop_used: z.string(),
   cta_used: z.string(),
+  messaging_persona: MessagingPersonaSchema.nullable(),
+  signal_type: z.string().nullable(),
+  signal_text: z.string().nullable(),
+  signal_source: PublicUrlSchema.nullable(),
+  signal_source_date: z
+    .string()
+    .nullable()
+    .describe("Source publication date as YYYY-MM-DD when known; otherwise null"),
+  personalized_hook: z.string().nullable(),
+  personalization_confidence: PersonalizationConfidenceSchema.nullable(),
+  template_version: z.string().nullable(),
 });
 
 export const CriterionImportanceSchema = z.enum(["must_have", "preference"]);
@@ -93,6 +139,13 @@ export const DiscoveryPersonSchema = z.object({
   title: z.string(),
   linkedin_url: LinkedInProfileUrlSchema,
   persona: z.string(),
+  messaging_persona: MessagingPersonaSchema,
+  signal_type: z.string().nullable(),
+  signal_text: z.string().nullable(),
+  signal_source: PublicUrlSchema.nullable(),
+  signal_source_date: z.string().nullable(),
+  personalized_hook: z.string().nullable(),
+  personalization_confidence: PersonalizationConfidenceSchema,
   fit_score: z.number().int().min(0).max(100),
   fit_label: PersonFitLabelSchema,
   why_person: z.string(),
@@ -130,6 +183,7 @@ export const AccountPeopleOutputSchema = z.object({
   people: z.array(DiscoveryPersonSchema).max(6),
 });
 
+export type PersonalizationOutputParsed = z.infer<typeof PersonalizationOutputSchema>;
 export type ResearchOutputParsed = z.infer<typeof ResearchOutputSchema>;
 export type MessageOutputParsed = z.infer<typeof MessageOutputSchema>;
 export type DiscoveryOutputParsed = z.infer<typeof DiscoveryOutputSchema>;

@@ -116,13 +116,47 @@ export async function updateDraftMessage(
 
   const { error } = await (supabase as any)
     .from("message_drafts")
-    .update({ edited_message: editedMessage })
+    .update({ edited_message: editedMessage, message_manually_edited: true, approved_at: null })
     .eq("id", draftId)
     .eq("workspace_id", workspace.id)
     .eq("sender_user_id", sender.userId);
 
   if (error) return { error: error.message };
   return { ok: true };
+}
+
+export async function resetDraftToTemplate(draftId: string) {
+  const { supabase, workspace } = await requireWorkspace();
+  const sender = await getCurrentSenderContext(supabase, workspace.id);
+  const table = supabase as any;
+
+  const { data: draft, error: readError } = await table
+    .from("message_drafts")
+    .select("generated_message")
+    .eq("id", draftId)
+    .eq("workspace_id", workspace.id)
+    .eq("sender_user_id", sender.userId)
+    .maybeSingle();
+
+  if (readError || !draft) {
+    return { error: readError?.message ?? "Draft not found." };
+  }
+
+  const { error } = await table
+    .from("message_drafts")
+    .update({
+      edited_message: null,
+      message_manually_edited: false,
+      approved_at: null,
+    })
+    .eq("id", draftId)
+    .eq("workspace_id", workspace.id)
+    .eq("sender_user_id", sender.userId);
+
+  if (error) return { error: error.message };
+
+  revalidatePath("/people");
+  return { ok: true, message: draft.generated_message as string };
 }
 
 export async function approveDraft(draftId: string) {

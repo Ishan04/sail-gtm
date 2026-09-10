@@ -27,11 +27,16 @@ export default async function OutreachSettingsPage() {
         title="Sender settings"
         description="Each teammate has an independent LinkedIn outreach lane and their own Google Sheet status column."
         actions={
-          <Button asChild size="sm" variant="outline">
-            <Link href="/today">
-              <ArrowLeft className="size-4" /> Back to Today
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href="/campaigns">Messaging</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/today">
+                <ArrowLeft className="size-4" /> Back to Today
+              </Link>
+            </Button>
+          </div>
         }
       />
 

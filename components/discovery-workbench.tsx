@@ -15,6 +15,7 @@ import {
   saveRecommendedProspectsBulk,
 } from "@/lib/actions/discovery";
 import { saveIcp } from "@/lib/actions/icp";
+import { MESSAGING_PERSONA_LABELS } from "@/lib/messaging/persona-templates";
 import type { DiscoveryAccount, DiscoveryOutput, DiscoveryPerson, IcpCriterionScore } from "@/types/domain";
 
 type PeopleOutput = { icp_used: string; summary: string; people: DiscoveryPerson[] };
@@ -560,7 +561,26 @@ export function DiscoveryWorkbench({ initialIcp }: { initialIcp: string }) {
                                       {savedId ? <Badge><Check className="mr-1 size-3" /> Added</Badge> : null}
                                     </div>
                                     <div className="mt-1 text-sm text-muted-foreground">{person.title}</div>
-                                    <div className="mt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Why this person</div>
+                                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                                      <Badge variant="secondary">{MESSAGING_PERSONA_LABELS[person.messaging_persona]}</Badge>
+                                      <span className="text-xs text-muted-foreground">{person.personalization_confidence} personalization confidence</span>
+                                    </div>
+                                    <div className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Why now</div>
+                                    <p className="mt-1 max-w-3xl text-sm leading-6">
+                                      {person.signal_text || "No strong source-backed personalization signal found. Use the clean persona template rather than fake personalization."}
+                                    </p>
+                                    {person.signal_source ? (
+                                      <a href={person.signal_source} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs underline underline-offset-4">
+                                        Signal source <ExternalLink className="size-3" />
+                                      </a>
+                                    ) : null}
+                                    {person.personalized_hook ? (
+                                      <>
+                                        <div className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Opening hook</div>
+                                        <p className="mt-1 max-w-3xl text-sm leading-6">{person.personalized_hook}</p>
+                                      </>
+                                    ) : null}
+                                    <div className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Why this person</div>
                                     <p className="mt-1 max-w-3xl text-sm leading-6">{person.why_person}</p>
                                     {person.matched_icp_criteria.length ? (
                                       <div className="mt-2 flex flex-wrap gap-1">

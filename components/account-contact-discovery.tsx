@@ -6,6 +6,7 @@ import { Check, CircleMinus, ExternalLink, Plus, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { saveRecommendedProspect } from "@/lib/actions/discovery";
+import { MESSAGING_PERSONA_LABELS } from "@/lib/messaging/persona-templates";
 import type { DiscoveryAccount, DiscoveryPerson } from "@/types/domain";
 
 type Output = { summary: string; people: DiscoveryPerson[] };
@@ -120,6 +121,44 @@ export function AccountContactDiscovery({
                       <div className="mt-0.5 text-xs text-muted-foreground">
                         {person.title}
                       </div>
+
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <Badge variant="secondary">
+                          {MESSAGING_PERSONA_LABELS[person.messaging_persona]}
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">
+                          {person.personalization_confidence} personalization confidence
+                        </span>
+                      </div>
+
+                      <div className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        Why now
+                      </div>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                        {person.signal_text ||
+                          "No strong source-backed personalization signal found. Use the clean persona template rather than fake personalization."}
+                      </p>
+                      {person.signal_source ? (
+                        <a
+                          href={person.signal_source}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 inline-flex items-center gap-1 text-xs underline underline-offset-4"
+                        >
+                          Signal source <ExternalLink className="size-3" />
+                        </a>
+                      ) : null}
+
+                      {person.personalized_hook ? (
+                        <>
+                          <div className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            Opening hook
+                          </div>
+                          <p className="mt-1 text-xs leading-5">
+                            {person.personalized_hook}
+                          </p>
+                        </>
+                      ) : null}
 
                       <div className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                         Why this person

@@ -24,14 +24,14 @@ export function ResearchCard({
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
-  function generate(useWeb: boolean) {
+  function generate() {
     startTransition(async () => {
       setError(null);
       try {
         const response = await fetch("/api/ai/research", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contactId, useWeb }),
+          body: JSON.stringify({ contactId }),
         });
         const payload = (await response.json()) as { output?: ResearchOutput; error?: string };
         if (!response.ok || !payload.output) throw new Error(payload.error || "Research failed");
@@ -45,7 +45,7 @@ export function ResearchCard({
 
   const whyAccount = research?.why_account ?? fallbackWhyAccount;
   const whyPerson = research?.why_person ?? fallbackWhyPerson;
-  const whyNow = research?.why_now ?? fallbackWhyNow;
+  const whyNow = research?.personalization_signal_text ?? research?.why_now ?? fallbackWhyNow;
   const signals = research?.signals?.length ? research.signals : fallbackSignals;
 
   return (
@@ -53,14 +53,11 @@ export function ResearchCard({
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-semibold">AI research card</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Combine your saved research with public web research, or synthesize only the evidence you have added yourself.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Research uses stored evidence plus public web sources. Messaging research selects at most one strong role-relevant personalization signal rather than manufacturing a hook.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={pending} onClick={() => generate(false)}>Use saved evidence</Button>
-          <Button size="sm" disabled={pending} onClick={() => generate(true)}>
-            <Sparkles className="size-4" /> {pending ? "Researching…" : "Research web"}
-          </Button>
-        </div>
+        <Button size="sm" variant="outline" disabled={pending} onClick={generate}>
+          <Sparkles className="size-4" /> {pending ? "Researching…" : research ? "Refresh" : "Generate research"}
+        </Button>
       </div>
 
       {error ? <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div> : null}
