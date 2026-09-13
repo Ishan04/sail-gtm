@@ -134,6 +134,22 @@ No LinkedIn automation was introduced.
 Migration:
 - `0011_finalize_ishan_persona_templates.sql`
 
+## Pending release — v2.22.3 Discover timeout handling (not deployed)
+
+- Keeps the existing two-stage company discovery, model settings, prompts, and ranking.
+- Applies one 120-second server deadline, with cancellation shared by data reads and both AI calls.
+- Disables automatic SDK retries for this interactive endpoint; the 135-second browser fallback remains.
+- Requests a 150-second function duration so the application can return a stage-specific timeout first; verify the deployed platform setting.
+- Logs stage/duration/outcome only, without ICP, prospect data, or credentials.
+- Cleans up the browser timer on all company-discovery outcomes.
+- No schema or CRM/sender-lane changes. This bounds failures; it does not guarantee faster AI completion.
+
+Validation: `npm run typecheck`, targeted ESLint, and
+`node --experimental-strip-types --test tests/discovery-deadline.test.mjs tests/discover-route.test.mjs` (Node 22.22+).
+Full-repository lint has pre-existing failures in generated `.next` files and unrelated explicit-any code.
+Production timing and a real discovery request remain deployment verification steps.
+Rollback: revert the release commit; no migration or data rollback required.
+
 ## Current product direction
 
 The desired operating loop remains:

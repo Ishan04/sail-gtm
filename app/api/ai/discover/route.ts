@@ -11,6 +11,13 @@ import {
   normalizeFramework,
 } from "@/lib/icp-scoring";
 import { requireWorkspace } from "@/lib/workspace";
+import {
+  createDiscoveryDeadline,
+  DiscoveryDeadlineError,
+} from "@/lib/discovery-deadline";
+
+// Allow the application deadline to return JSON before the platform terminates us.
+export const maxDuration = 150;
 
 const PublicUrlSchema = z
   .string()
@@ -125,12 +132,13 @@ function dedupeCandidates<T extends { company_name: string; website?: string | n
   return deduped;
 }
 
-export async function POST() {
+export async function POST(request: Request) {
+  const deadline = createDiscoveryDeadline(request.signal);
   try {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await deadline.run("context", () => requireWorkspace());
 
     const [{ data: activeIcp }, { data: existingAccounts }] =
-      await Promise.all([
+      await deadline.run("data", () => Promise.all([
         supabase
           .from("icp_profiles")
           .select("description")
@@ -138,13 +146,15 @@ export async function POST() {
           .eq("is_active", true)
           .order("updated_at", { ascending: false })
           .limit(1)
+          .abortSignal(deadline.signal)
           .maybeSingle(),
         supabase
           .from("accounts")
           .select("company_name, website")
           .eq("workspace_id", workspace.id)
-          .limit(500),
-      ]);
+          .limit(500)
+          .abortSignal(deadline.signal),
+      ]));
 
     const icp = activeIcp?.description?.trim();
 
@@ -165,7 +175,7 @@ export async function POST() {
 
     const openai = getOpenAI();
 
-    const candidateResponse = await openai.responses.parse({
+    const candidateResponse = await deadline.run("candidates", () => openai.responses.parse({
       model: OPENAI_WEB_MODEL,
       tools: [{ type: "web_search", search_context_size: "medium" }],
       reasoning: { effort: "low" },
@@ -187,7 +197,7 @@ export async function POST() {
           "workspace_icp_candidate_discovery",
         ),
       },
-    });
+    }, { signal: deadline.signal, maxRetries: 0 }));
 
     const rawCandidates = candidateResponse.output_parsed?.candidates ?? [];
 
@@ -214,7 +224,7 @@ export async function POST() {
       candidates.map((candidate) => [normalizeText(candidate.company_name), candidate]),
     );
 
-    const rankingResponse = await openai.responses.parse({
+    const rankingResponse = await deadline.run("ranking", () => openai.responses.parse({
       model: OPENAI_WEB_MODEL,
       reasoning: { effort: "medium" },
       max_output_tokens: 7_500,
@@ -232,7 +242,7 @@ export async function POST() {
           "workspace_icp_precision_explainable_ranking",
         ),
       },
-    });
+    }, { signal: deadline.signal, maxRetries: 0 }));
 
     if (!rankingResponse.output_parsed) {
       return NextResponse.json(
@@ -299,9 +309,27 @@ export async function POST() {
       candidates_considered: candidates.length,
     });
   } catch (error) {
+    const failure = deadline.signal.aborted ? deadline.signal.reason : error;
+    if (failure instanceof DiscoveryDeadlineError) {
+      const labels = {
+        context: "Loading your workspace",
+        data: "Loading discovery data",
+        candidates: "Company web research",
+        ranking: "Company ranking",
+      };
+      return NextResponse.json({
+        error: `${labels[failure.stage]} exceeded the discovery time budget. Your saved ICP is unchanged. Please try again.`,
+        stage: failure.stage,
+      }, { status: 504 });
+    }
+    if (deadline.signal.aborted) {
+      return NextResponse.json({ error: "Discovery request cancelled." }, { status: 499 });
+    }
     const message = error instanceof Error ? error.message : "Discovery failed";
     const status = message.includes("OPENAI_API_KEY") ? 503 : 500;
 
     return NextResponse.json({ error: message }, { status });
+  } finally {
+    deadline.dispose();
   }
 }
