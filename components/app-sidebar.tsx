@@ -8,6 +8,7 @@ import {
   Crosshair,
   LayoutDashboard,
   Megaphone,
+  Search,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,7 @@ import { LogoutButton } from "@/components/logout-button";
 
 const nav = [
   { href: "/today", label: "Today", icon: LayoutDashboard },
+  { href: "/discover", label: "Discover", icon: Search },
   { href: "/accounts", label: "Accounts", icon: Building2 },
   { href: "/people", label: "People", icon: Users },
   { href: "/campaigns", label: "Messaging", icon: Megaphone },
