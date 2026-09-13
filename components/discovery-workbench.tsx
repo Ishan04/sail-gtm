@@ -90,18 +90,18 @@ export function DiscoveryWorkbench({ initialIcp }: { initialIcp: string }) {
     setSelectedPeople({});
     setPeopleByAccount({});
     setPeopleProgress(null);
+    let timeout: number | undefined;
     try {
       const saveResult = await saveIcp(icp);
       if ("error" in saveResult && saveResult.error) throw new Error(saveResult.error);
       setSavedIcp(icp.trim());
 
       const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 135_000);
+      timeout = window.setTimeout(() => controller.abort(), 135_000);
       const response = await fetch("/api/ai/discover", {
         method: "POST",
         signal: controller.signal,
       });
-      window.clearTimeout(timeout);
       const payload = (await response.json()) as { output?: DiscoveryOutput; error?: string };
       if (!response.ok || !payload.output) throw new Error(payload.error || "Discovery failed");
 
@@ -116,11 +116,12 @@ export function DiscoveryWorkbench({ initialIcp }: { initialIcp: string }) {
       );
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
-        setError("Precision discovery took longer than 135 seconds and was stopped. Your ICP is unchanged; please try again.");
+        setError("No discovery response arrived within 135 seconds. Your saved ICP is unchanged; please try again.");
       } else {
         setError(err instanceof Error ? err.message : "Discovery failed");
       }
     } finally {
+      window.clearTimeout(timeout);
       setDiscovering(false);
     }
   }
