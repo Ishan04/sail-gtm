@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import { DiscoveryAccountSchema, DiscoveryPersonSchema } from "@/lib/ai/schemas";
 import { combineAccountAndPersonFit } from "@/lib/icp-scoring";
 import { requireWorkspace } from "@/lib/workspace";
@@ -280,6 +281,7 @@ export async function saveRecommendedAccount(account: DiscoveryAccount) {
     revalidatePath("/accounts");
     return { ok: true, ...result };
   } catch (error) {
+    unstable_rethrow(error);
     return { error: error instanceof Error ? error.message : "Could not save account" };
   }
 }
@@ -299,6 +301,7 @@ export async function saveRecommendedAccountsBulk(accounts: DiscoveryAccount[]) 
     revalidatePath("/accounts");
     return { ok: true, results };
   } catch (error) {
+    unstable_rethrow(error);
     return { error: error instanceof Error ? error.message : "Could not save selected accounts" };
   }
 }
@@ -318,6 +321,7 @@ export async function saveRecommendedProspect(input: { account: DiscoveryAccount
     revalidatePath("/today");
     return { ok: true, ...result };
   } catch (error) {
+    unstable_rethrow(error);
     return { error: error instanceof Error ? error.message : "Could not save prospect" };
   }
 }
@@ -346,6 +350,7 @@ export async function saveRecommendedProspectsBulk(items: Array<{ account: Disco
           crmWarning: result.crmWarning,
         });
       } catch (error) {
+        unstable_rethrow(error);
         results.push({
           linkedin_url: item.person.linkedin_url,
           error: error instanceof Error ? error.message : "Could not save prospect",
@@ -365,6 +370,7 @@ export async function saveRecommendedProspectsBulk(items: Array<{ account: Disco
 
     return { ok: true, results, added, existing, failed, crmWarnings };
   } catch (error) {
+    unstable_rethrow(error);
     return { error: error instanceof Error ? error.message : "Could not save selected prospects" };
   }
 }
